@@ -4,7 +4,7 @@ Rule: an action is stored folder `packages/<package>/<name>`, functions is a syn
 
 Rule: assume the packages referenced by the tools are already available and preinstalled.
 
-Rule: `action-add-secret`, `action-add-s3`, `action-add-redis`, `action-add-postgresql`, and `action-add-milvus` are idempotent — if the secret or service is already present in `__main__.py`, skip the injection silently and return a message saying it is already configured.
+Rule: `action-add-secret`, `action-add-s3`, `action-add-redis`, `action-add-postgresql`, `action-add-milvus`, and `action-add-tika` are idempotent — if the secret or service is already present in `__main__.py`, skip the injection silently and return a message saying it is already configured.
 
 Rule: application authentication uses Redis-backed opaque sessions. It never
 uses JWT, an application signing secret, or an MCP-generated environment value.
@@ -358,6 +358,32 @@ def init_milvus(args, ctx):
   ctx.MILVUS = MilvusClient(uri=uri, token=token, db_name=db_name)
 builder.append(init_milvus)
 ```
+
+## returns
+
+Information on the updated context.
+
+# tool action-add-tika
+
+## parameters
+
+Receive an <endpoint> (`name` or `package/name`).
+
+## generation
+
+This tool adds an Apache Tika text-extraction client to an endpoint/action/function, making available:
+- `ctx.TIKA` — a client with `extract(data, content_type=None) -> str`, `metadata(data, content_type=None) -> dict`, `version() -> str`; `data` is the raw document bytes
+- `ctx.TIKA_URL` — the Tika server URL
+
+Tika is an internal truserverless service with no entry in the platform
+config, so the URL defaults to `http://tika:9998` (the in-cluster service).
+`TIKA_URL` in the app environment overrides it; an unset or non-URL value
+falls back to the default. The client uses only `requests`, which the runtime
+ships.
+
+- adds in `__main__.py` after "## build-context ##" the `#--param TIKA_URL "$TIKA_URL"`
+  line, a `TikaClient` class (PUT `/tika` for text, PUT `/meta` for metadata,
+  GET `/version`) and `init_tika`, appended to `builder`.
 
 ## returns
 
